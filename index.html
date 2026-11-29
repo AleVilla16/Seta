@@ -2042,9 +2042,9 @@ imp(){const s=S.set;return`<h2>Impostazioni</h2><div class="f bx">
 <label>Tema<select onchange="S.set.theme=this.value;save();thm()"><option value=auto${s.theme=='auto'?' selected':''}>Automatico</option><option value=light${s.theme=='light'?' selected':''}>Chiaro</option><option value=dark${s.theme=='dark'?' selected':''}>Scuro</option></select></label>
 <label>Colore principale<input type=color value="${s.acc}" onchange="S.set.acc=this.value;save();thm()"></label>
 <label class=r style="grid-template-columns:auto 1fr"><input type=checkbox style="width:auto" ${s.times?'checked':''} onchange="S.set.times=this.checked;save()"> Mostra gli orari nel calendario</label></div>
-${serie('me')}${ghArea()}<h3>Copia di sicurezza</h3><div class=m>I dati sono salvati su questo dispositivo. Per averli anche su un altro dispositivo, esporta il file e caricalo su GitHub: l'altro dispositivo lo scarica da solo all'apertura. Esporta in un file tutte le cartelle, i turni, le impostazioni e i dati di Info, oppure importa un file salvato (l'importazione sostituisce i dati attuali).</div><div class=f><div class=r><button class=p onclick="exportFile()">⬇️ Esporta in un file</button><button onclick="impF.click()">⬆️ Importa da file</button></div><input id=impF type=file accept=".json,application/json" style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0" tabindex=-1 onchange="impFile(this)"><textarea id=bk rows=4 style="width:100%;background:var(--c);color:var(--t);border:1px solid var(--l);border-radius:10px"></textarea><div class=r><button onclick="bk.value=JSON.stringify(S)">Esporta</button><button onclick="try{S=Object.assign(def(),JSON.parse(bk.value));save();R()}catch(e){bk.value='Dati non validi'}">Importa</button></div><button onclick="if(wipe++){localStorage.removeItem('turni');S=def();save();wipe=0;thm();R()}else this.textContent='Tocca ancora per cancellare tutto'">Cancella tutti i dati</button></div>`}};
+${serie('me')}${ghArea()}<h3>Copia di sicurezza</h3><div class=m>I dati sono salvati su questo dispositivo. Per averli anche su un altro dispositivo, esporta il file e caricalo su GitHub: l'altro dispositivo lo scarica da solo all'apertura. Esporta in un file tutti i dati dell'app: cartelle e turni, serie ciclica, cambi turno e scambi del calendario, note della Home, colleghi e parcheggio di Info, impostazioni. Oppure importa un file salvato (l'importazione sostituisce i dati attuali).</div><div class=f><div class=r><button class=p onclick="exportFile()">⬇️ Esporta in un file</button><button onclick="impF.click()">⬆️ Importa da file</button></div><input id=impF type=file accept=".json,application/json" style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0" tabindex=-1 onchange="impFile(this)"><textarea id=bk rows=4 style="width:100%;background:var(--c);color:var(--t);border:1px solid var(--l);border-radius:10px"></textarea><div class=r><button onclick="bk.value=JSON.stringify(S)">Esporta</button><button onclick="try{S=Object.assign(def(),JSON.parse(bk.value));save();R()}catch(e){bk.value='Dati non validi'}">Importa</button></div><button onclick="if(wipe++){localStorage.removeItem('turni');S=def();save();wipe=0;thm();R()}else this.textContent='Tocca ancora per cancellare tutto'">Cancella tutti i dati</button></div>`}};
 async function exportFile(){try{const t=new Date();
- dlFile('SETA_dati.json',JSON.stringify(S,null,1),'application/json');bk.value='Esportazione completata.'}
+ const o=Object.assign({app:'I miei turni',esportato:t.toISOString()},JSON.parse(JSON.stringify(S)));if(o.set)delete o.set.gh;dlFile('SETA_dati.json',JSON.stringify(o,null,1),'application/json');bk.value='Esportazione completata: tutti i dati dell\'app sono in SETA_dati.json.'}
  catch(e){const c=e&&e.code;bk.value='Esportazione non riuscita, riprova.'}}
 // ---- Dati da GitHub: cerca e carica tutti i file dati.json di un repository ----
 let GHL=null,GHM='',GHB=0,GHX='merge';
@@ -2082,16 +2082,30 @@ function ghMerge(T,o){const st={add:0,upd:0,fol:0},low=x=>String(x||'').trim().t
  if(k=='full'){const ids=new Set(T.people.map(x=>x.id));
   (o.people||[]).forEach(sp=>{const j=T.people.findIndex(x=>(sp.m&&low(x.m)==low(sp.m))||(!sp.m&&sp.n&&low(x.n)==low(sp.n)));if(j>=0)T.people[j]=Object.assign({},T.people[j],sp,{id:T.people[j].id});else{const c=Object.assign({},sp);if(!c.id||ids.has(c.id))c.id=uid();ids.add(c.id);T.people.push(c)}});
   (o.park||[]).forEach(sp=>{const j=T.park.findIndex(x=>low(x.s)&&low(x.s)==low(sp.s));if(j>=0)T.park[j]=Object.assign({},T.park[j],sp,{id:T.park[j].id});else T.park.push(Object.assign({id:uid()},sp))});
-  if(!(T.set.cyl||[]).length&&(o.set&&o.set.cyl||[]).length)T.set.cyl=JSON.parse(JSON.stringify(o.set.cyl))}
+  const cp=x=>JSON.parse(JSON.stringify(x)),before=JSON.stringify([T.sched,T.swaps,T.ev,T.set,T.is,T.sel]);
+  // colleghi: id del file -> id su questo dispositivo
+  const idm={me:'me'};(o.people||[]).forEach(sp=>{const t=T.people.find(x=>(sp.m&&low(x.m)==low(sp.m))||(!sp.m&&sp.n&&low(x.n)==low(sp.n)));if(t)idm[sp.id]=t.id});const mp=id=>idm[id]||id;
+  // calendario: cambi turno e giorni modificati di ognuno
+  T.sched=T.sched||{};Object.keys(o.sched||{}).forEach(k=>{const src=o.sched[k]||{},t=T.sched[mp(k)]=T.sched[mp(k)]||{};Object.keys(src).forEach(f=>{if(f!='days')t[f]=cp(src[f])});t.days=Object.assign(t.days||{},cp(src.days||{}))});
+  // scambi con i colleghi
+  T.swaps=T.swaps||[];(o.swaps||[]).forEach(w=>{const n=Object.assign(cp(w),{p:mp(w.p),x:mp(w.x)});if(!T.swaps.some(y=>y.id==n.id||(y.d==n.d&&y.p==n.p&&y.x==n.x)))T.swaps.push(n)});
+  // note della Home (Gestione)
+  T.ev=T.ev||[];(o.ev||[]).forEach(e=>{const j=T.ev.findIndex(x=>x.id==e.id);if(j>=0)T.ev[j]=cp(e);else T.ev.push(cp(e))});
+  // impostazioni (nome, logo, tema, serie ciclica, righe...) tranne quelle di GitHub di questo dispositivo
+  if(o.set){const g=T.set.gh;T.set=Object.assign({},T.set,cp(o.set));if(g)T.set.gh=g;else delete T.set.gh}
+  if(o.is!=null)T.is=o.is;if(o.sel)T.sel=mp(o.sel);
+  Object.keys(o).forEach(k=>{if(/^seed\d+$/.test(k)&&o[k])T[k]=o[k]});
+  st.alt=before!==JSON.stringify([T.sched,T.swaps,T.ev,T.set,T.is,T.sel])}
  return st}
 function ghLoad(){const L=(GHL||[]).filter(x=>x.on&&!x.err);if(!L.length)return;
  if(GHX=='replace'&&!ghSure){ghSure=1;R();return}ghSure=0;
- let T,tot={add:0,upd:0,fol:0};
- if(GHX=='replace'){const full=L.find(x=>ghKind(x.o)=='full');T=full?Object.assign(def(),JSON.parse(JSON.stringify(full.o))):Object.assign(def(),{folders:[]});T.set=Object.assign(def().set,T.set,{gh:S.set.gh});L.filter(x=>x!==full).forEach(x=>{const r=ghMerge(T,x.o);for(const q in tot)tot[q]+=r[q]})}
- else{T=JSON.parse(JSON.stringify(S));L.forEach(x=>{const r=ghMerge(T,x.o);for(const q in tot)tot[q]+=r[q]})}
+ let T,tot={add:0,upd:0,fol:0,alt:false};
+ if(GHX=='replace'){const full=L.find(x=>ghKind(x.o)=='full');T=full?Object.assign(def(),JSON.parse(JSON.stringify(full.o)),{app:undefined,esportato:undefined}):Object.assign(def(),{folders:[]});T.set=Object.assign(def().set,T.set,{gh:S.set.gh});L.filter(x=>x!==full).forEach(x=>{const r=ghMerge(T,x.o);for(const q in tot)tot[q]=q=='alt'?tot.alt||!!r.alt:tot[q]+r[q]})}
+ else{T=JSON.parse(JSON.stringify(S));L.forEach(x=>{const r=ghMerge(T,x.o);for(const q in tot)tot[q]=q=='alt'?tot.alt||!!r.alt:tot[q]+r[q]})}
  S=T;if(L.length==1&&L[0].sha)S.set.gh=Object.assign({},S.set.gh,{sha:L[0].sha,path:L[0].p,b0:L[0].b,at:new Date().toISOString()});save();try{thm()}catch(e){}
- GHM=GHX=='replace'?'Dati sostituiti con '+L.length+' file da GitHub.':'Caricati '+L.length+' file: '+tot.add+(tot.add==1?' turno aggiunto, ':' turni aggiunti, ')+tot.upd+(tot.upd==1?' modificato':' modificati')+(tot.fol?', '+tot.fol+(tot.fol==1?' cartella nuova':' cartelle nuove'):'')+'.';GHL=null;R()}
+ GHM=GHX=='replace'?'Dati sostituiti con '+L.length+' file da GitHub.':'Caricati '+L.length+' file: '+ghDesc(tot)+(tot.fol?', '+tot.fol+(tot.fol==1?' cartella nuova':' cartelle nuove'):'')+'.';GHL=null;R()}
 let ghSure=0,ghLast=0;
+const ghDesc=t=>{const p=[];if(t.add)p.push(t.add+(t.add==1?' turno aggiunto':' turni aggiunti'));if(t.upd)p.push(t.upd+(t.upd==1?' turno modificato':' turni modificati'));if(t.alt)p.push((p.length?'':'')+'calendario, scambi, note, Info e impostazioni aggiornati');return p.length?p.join(', '):'nessuna modifica'};
 const ghDec=c=>{const b=atob(String(c||'').replace(/\s/g,'')),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new TextDecoder().decode(u)};
 const ghEnc=p=>p.split('/').map(encodeURIComponent).join('/');
 function toast(m){let t=document.getElementById('tst');if(!t){t=document.createElement('div');t.id='tst';t.style.cssText='position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:60;background:#1b5e20;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:90vw;text-align:center;transition:opacity .4s';document.body.appendChild(t)}t.textContent=m;t.style.opacity='1';clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity='0',4000)}
@@ -2107,7 +2121,7 @@ async function ghAuto(){const g=S.set.gh||{};if(g.auto===false||GHB||Date.now()-
   if(md&&md.className=='on')return;
   const T=JSON.parse(JSON.stringify(S)),st=ghMerge(T,o);
   T.set.gh=Object.assign({},T.set.gh,{sha:meta.sha,path,b0:b,at:new Date().toISOString()});S=T;save();try{thm()}catch(e){}R();
-  toast(st.add||st.upd||st.fol?'✓ '+ghFile()+' aggiornato da GitHub: '+st.add+(st.add==1?' turno aggiunto, ':' turni aggiunti, ')+st.upd+(st.upd==1?' modificato':' modificati'):'✓ '+ghFile()+' controllato: i turni erano già aggiornati')}
+  toast(st.add||st.upd||st.fol||st.alt?'✓ '+ghFile()+' aggiornato da GitHub: '+ghDesc(st):'✓ '+ghFile()+' controllato: i turni erano già aggiornati')}
  catch(e){}}
 function ghArea(){const g=S.set.gh||{},L=GHL||[],n=L.filter(x=>x.on&&!x.err).length;
  return`<h3>Dati da GitHub</h3><div class="f bx"><div class=m>Scarica il file <b>${esc(ghFile())}</b> dal repository GitHub (anche se è in una sottocartella) e caricalo nell'app.</div>
@@ -2122,7 +2136,7 @@ ${L.length?`<div>${L.map((x,i)=>`<label class=pr style="display:flex;gap:10px;al
 ${ghSure?`<div class=nt>I dati attuali (cartelle, turni, colleghi, parcheggio) verranno sostituiti su tutti i dispositivi. Tocca ancora per confermare.</div>`:''}
 <div class=r><button class=p onclick="ghLoad()" ${n?'':'disabled'}>${ghSure?'Sì, sostituisci':'Carica '+n+(n==1?' file':' file')+' nell\'app'}</button><button onclick="GHL=null;GHM='';ghSure=0;R()">Annulla</button></div>`:''}
 </div>`}
-function impFile(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!o||!Array.isArray(o.folders))throw 0;S=Object.assign(def(),o);save();try{thm()}catch(e){}R()}catch(e){bk.value='File non valido'}};r.readAsText(f);i.value=''}
+function impFile(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!o||!Array.isArray(o.folders))throw 0;delete o.app;delete o.esportato;const g=S.set.gh;S=Object.assign(def(),o);S.set=Object.assign(def().set,S.set);if(g)S.set.gh=g;save();try{thm()}catch(e){}R()}catch(e){bk.value='File non valido'}};r.readAsText(f);i.value=''}
 const isr=()=>{const l=S.folders.map((f,i)=>f.subs.some(s=>s.cyc)?i:-1).filter(i=>i>=0);return l.includes(S.is)?S.is:(l.length?l[0]:null)};
 function pr_(i,v){const f=isr();if(f==null)return;const p=S.people[i];p.rs=p.rs||{};if(String(v).trim()==='')delete p.rs[f];else p.rs[f]=String(v).trim();save()}
 function myrow(v){const f=isr();if(f==null)return;S.set.rows=S.set.rows||{};S.set.rows[f]=+v||1;save();R()}
