@@ -781,6 +781,56 @@ function shiftCanvas(r,sub,fol){const W=1748,H0=2480,P=90,GAP=44,CW=(W-2*P-GAP)/
 function png300(u){const d=new Uint8Array(21),v=new DataView(d.buffer);v.setUint32(0,9);d.set([112,72,89,115],4);v.setUint32(8,11811);v.setUint32(12,11811);d[16]=1;v.setUint32(17,crc32(d.subarray(4,17)));const o=new Uint8Array(u.length+21);o.set(u.subarray(0,33));o.set(d,33);o.set(u.subarray(33),54);return o}
 const fnm=s=>String(s).replace(/[\\/:*?"<>|]/g,'-').trim()||'turno';
 function dlOpen(){md.innerHTML=`<div class=mb><h3>Scarica immagini dei turni</h3><div class=m>Scegli la cartella dei turni: riceverai un file ZIP con un'immagine A5 (300 dpi) per ogni turno, pronta da stampare.</div><div class=sc>${S.folders.map((x,i)=>{const n=x.subs.reduce((a,s)=>a+s.rows.length,0);return`<button class=card ${n?`onclick="dlRun(${i})"`:'disabled style="opacity:.5"'}><b><span class=ic>📁</span>${esc(x.n)}</b><span class=m>${n} turni ›</span></button>`}).join('')}</div><button onclick="cm()">Chiudi</button></div>`;md.className='on'}
+// ---- PDF: due turni per foglio A4, il secondo a testa in giù ----
+let PSEL=[];
+const pk=(f,s,i)=>f+'.'+s+'.'+i;
+function pdfCnt(){const e=document.getElementById('pcnt');if(e){const n=PSEL.length;e.textContent=n?n+(n==1?' turno':' turni')+' · '+Math.ceil(n/2)+(Math.ceil(n/2)==1?' foglio':' fogli'):'Nessun turno selezionato'}const b=document.getElementById('pgo');if(b)b.disabled=!PSEL.length}
+function pdfTg(k,on){const j=PSEL.indexOf(k);if(on&&j<0)PSEL.push(k);if(!on&&j>=0)PSEL.splice(j,1);pdfCnt();pdfNum()}
+function pdfNum(){document.querySelectorAll('[data-pk]').forEach(el=>{const j=PSEL.indexOf(el.dataset.pk);el.textContent=j<0?'':'#'+(j+1)+(j%2?' ↻':'');el.style.visibility=j<0?'hidden':'visible'})}
+function pdfAll(f,s,on){pdfSort(S.folders[f].subs[s].rows).forEach(([r,i])=>{const k=pk(f,s,i),j=PSEL.indexOf(k);if(on&&j<0)PSEL.push(k);if(!on&&j>=0)PSEL.splice(j,1)});pdfOpen(true)}
+const pdfSort=rows=>rows.map((r,i)=>[r,i]).sort((a,b)=>String(a[0].c||'').localeCompare(String(b[0].c||''),'it',{numeric:true,sensitivity:'base'}));
+function pdfOpen(keep){if(!keep)PSEL=[];const o=md.firstElementChild&&md.className=='on'?md.querySelector('.sc'):null,y0=keep&&o&&!o.dataset.ord?o.scrollTop:0,open=keep?[...md.querySelectorAll('details[open]')].map(d=>d.dataset.f):[];
+ const tot=S.folders.reduce((a,x)=>a+x.subs.reduce((b,y)=>b+y.rows.length,0),0);
+ md.innerHTML=`<div class=mb style="max-height:88vh;display:flex;flex-direction:column"><h3>PDF da stampare</h3><div class=m>1. Scegli i turni da stampare. Al passaggio dopo decidi l'ordine: 2 turni per foglio A4 orizzontale, il primo a sinistra e il secondo a destra a testa in giù (↻).</div><div class=sc style="overflow:auto;flex:1;margin:8px 0">${tot?S.folders.map((F,f)=>{const n=F.subs.reduce((a,y)=>a+y.rows.length,0);if(!n)return'';return`<details data-f="${f}"${open.includes(String(f))||PSEL.some(k=>k.startsWith(f+'.'))||(!keep&&S.folders.filter(x=>x.subs.some(y=>y.rows.length)).length==1)?' open':''}><summary class=card style="cursor:pointer"><b><span class=ic>📁</span>${esc(F.n)}</b><span class=m>${n} turni</span></summary>${F.subs.map((B,s)=>!B.rows.length?'':`<div style="margin:6px 0 10px 8px"><div class=r style="align-items:center"><b style="flex:1">${esc(B.n)}</b><button onclick="pdfAll(${f},${s},1)">Tutti</button><button onclick="pdfAll(${f},${s},0)">Nessuno</button></div>${pdfSort(B.rows).map(([r,i])=>{const k=pk(f,s,i);return`<label class=pr style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type=checkbox style="width:22px;height:22px;flex:0 0 auto" ${PSEL.includes(k)?'checked':''} onchange="pdfTg('${k}',this.checked)"><span style="flex:1"><b>${esc(r.c||'Senza codice')}</b> <span class=m>Tab. ${esc(r.t||'—')}${r.s?' · '+esc(r.s)+' – '+esc(r.e):''}</span></span><span class=bd data-pk="${k}" style="min-width:0"></span></label>`}).join('')}</div>`).join('')}</details>`}).join(''):'<p class=m>Non ci sono ancora turni nelle cartelle.</p>'}</div><div class=m id=pcnt></div><div class=r><button class=p id=pgo onclick="pdfOrder()">Avanti ›</button><button onclick="cm()">Chiudi</button></div></div>`;
+ md.className='on';pdfCnt();pdfNum();const sc=md.querySelector('.sc');if(sc)sc.scrollTop=y0}
+function pdfTrim(c){const g=c.getContext('2d'),W=c.width,H=c.height,d=g.getImageData(0,0,W,H).data;let x0=W,y0=H,x1=-1,y1=-1;
+ for(let y=0;y<H;y++){const o=y*W*4;for(let x=0;x<W;x++){const i=o+x*4;if(d[i]<245||d[i+1]<245||d[i+2]<245){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;y1=y}}}
+ if(x1<0)return c;const pd=6;x0=Math.max(0,x0-pd);y0=Math.max(0,y0-pd);x1=Math.min(W-1,x1+pd);y1=Math.min(H-1,y1+pd);
+ const t=document.createElement('canvas');t.width=x1-x0+1;t.height=y1-y0+1;const q=t.getContext('2d');q.fillStyle='#fff';q.fillRect(0,0,t.width,t.height);q.drawImage(c,x0,y0,t.width,t.height,0,0,t.width,t.height);return t}
+const pdfIt=k=>{const[f,s,i]=k.split('.').map(Number),F=S.folders[f],B=F&&F.subs[s],r=B&&B.rows[i];return r?{r,B,F}:null};
+function pdfMv(j,d){const t=j+d;if(t<0||t>=PSEL.length)return;[PSEL[j],PSEL[t]]=[PSEL[t],PSEL[j]];pdfOrder()}
+function pdfRm(j){PSEL.splice(j,1);if(!PSEL.length){pdfOpen(true);return}pdfOrder()}
+function pdfOrder(){PSEL=PSEL.filter(pdfIt);if(!PSEL.length)return;const o=md.querySelector('.sc'),y0=o&&o.dataset.ord?o.scrollTop:0,n=Math.ceil(PSEL.length/2);
+ const slot=j=>{const k=PSEL[j];if(k==null)return`<div class=pr style="opacity:.6"><span class=m>${j%2?'Destra ↻':'Sinistra'}: vuota</span></div>`;const x=pdfIt(k);
+  return`<div class=pr style="display:flex;gap:8px;align-items:center"><div style="flex:1;min-width:0"><span class=m>${j%2?'Destra ↻ (a testa in giù)':'Sinistra'}</span><div><b>${esc(x.r.c||'Senza codice')}</b> <span class=m>Tab. ${esc(x.r.t||'—')}${x.r.s?' · '+esc(x.r.s)+' – '+esc(x.r.e):''}</span></div><span class=m>${esc(x.F.n)} › ${esc(x.B.n)}</span></div><button onclick="pdfMv(${j},-1)" ${j?'':'disabled style="opacity:.35"'} aria-label="Sposta su">↑</button><button onclick="pdfMv(${j},1)" ${j<PSEL.length-1?'':'disabled style="opacity:.35"'} aria-label="Sposta giù">↓</button><button onclick="pdfRm(${j})" aria-label="Togli">×</button></div>`};
+ md.innerHTML=`<div class=mb style="max-height:88vh;display:flex;flex-direction:column"><h3>Ordine dei fogli</h3><div class=m>2. Sistema l'ordine con ↑ ↓ (un turno passa anche al foglio vicino), oppure scambia i due turni di un foglio.</div><div class=sc data-ord=1 style="overflow:auto;flex:1;margin:8px 0">${Array.from({length:n},(_,p)=>`<div class=bx style="margin:0 0 10px"><div class=r style="align-items:center"><b style="flex:1">Foglio ${p+1}</b>${PSEL[2*p+1]!=null?`<button onclick="pdfMv(${2*p},1)">⇄ Scambia</button>`:''}</div>${slot(2*p)}${slot(2*p+1)}</div>`).join('')}</div><div class=m>${PSEL.length} ${PSEL.length==1?'turno':'turni'} · ${n} ${n==1?'foglio':'fogli'}</div><div class=r><button class=p onclick="pdfRun()">📄 Crea PDF</button><button onclick="pdfOpen(true)">‹ Indietro</button><button onclick="cm()">Chiudi</button></div></div>`;
+ md.className='on';const sc=md.querySelector('.sc');if(sc)sc.scrollTop=y0}
+function mkpdf(pages){const E=new TextEncoder(),chunks=[],offs=[];let len=0;
+ const put=x=>{const b=typeof x=='string'?E.encode(x):x;chunks.push(b);len+=b.length};
+ const obj=(n,body,stream)=>{offs[n]=len;if(stream){put(n+' 0 obj\n'+body+'\nstream\n');put(stream);put('\nendstream\nendobj\n')}else put(n+' 0 obj\n'+body+'\nendobj\n')};
+ put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+ const imgs=[],idx=new Map();pages.forEach(p=>p.forEach(im=>{if(im&&!idx.has(im)){idx.set(im,imgs.length);imgs.push(im)}}));
+ const n0=3,pn=k=>n0+imgs.length+k*2;
+ obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+ obj(2,'<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,k)=>pn(k)+' 0 R').join(' ')+'] >>');
+ imgs.forEach((im,j)=>obj(n0+j,'<< /Type /XObject /Subtype /Image /Width '+im.w+' /Height '+im.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+im.data.length+' >>',im.data));
+ const PW=841.89,PH=595.28,HW=PW/2,MG=5.67;
+ pages.forEach((p,k)=>{let c='';
+  p.forEach((im,side)=>{if(!im)return;let w=HW-2*MG,h=w*im.h/im.w;if(h>PH-2*MG){h=PH-2*MG;w=h*im.w/im.h}const x=MG+(HW-2*MG-w)/2,y=PH-MG-h,d=`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /I${idx.get(im)} Do Q\n`;
+   c+=side==0?d:`q -1 0 0 -1 ${PW} ${PH} cm\n${d}Q\n`});
+  c+=`[3 3] 0 d 0.6 G 0.5 w ${HW.toFixed(2)} 0 m ${HW.toFixed(2)} ${PH.toFixed(2)} l S\n`;
+  const cb=E.encode(c),res=[...new Set(p.filter(Boolean))].map(im=>'/I'+idx.get(im)+' '+(n0+idx.get(im))+' 0 R').join(' ');
+  obj(pn(k),'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+PW+' '+PH+'] /Resources << /XObject << '+res+' >> >> /Contents '+(pn(k)+1)+' 0 R >>');
+  obj(pn(k)+1,'<< /Length '+cb.length+' >>',cb)});
+ const nobj=pn(pages.length),xr=len;let x='xref\n0 '+nobj+'\n0000000000 65535 f \n';for(let i=1;i<nobj;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+ put(x+'trailer\n<< /Size '+nobj+' /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF\n');
+ return new Blob(chunks,{type:'application/pdf'})}
+async function pdfRun(){const L=PSEL.map(k=>{const[f,s,i]=k.split('.').map(Number),F=S.folders[f],B=F&&F.subs[s],r=B&&B.rows[i];return r?{r,s:B.n,f:F.n,k}:null}).filter(Boolean);if(!L.length)return;
+ md.innerHTML='<div class=mb><h3>Creo il PDF…</h3><div class=m id=dlp>Un attimo.</div></div>';md.className='on';
+ try{const cache={},img=async x=>{if(cache[x.k])return cache[x.k];const c=pdfTrim(shiftCanvas(x.r,x.s,x.f)),bl=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.92));if(!bl)throw 0;return cache[x.k]={data:new Uint8Array(await bl.arrayBuffer()),w:c.width,h:c.height}};
+  const pages=[];for(let i=0;i<L.length;i+=2){dlp.textContent='Turno '+(i+1)+' di '+L.length;const a=await img(L[i]),b=L[i+1]?await img(L[i+1]):null;pages.push([a,b]);await new Promise(ok=>setTimeout(ok,0))}
+  const t=new Date();dlFile('Turni da stampare '+t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())+'.pdf',mkpdf(pages));cm()
+ }catch(e){md.innerHTML=`<div class=mb><h3>PDF non riuscito</h3><div class=m>Qualcosa è andato storto, riprova.</div><div class=r><button onclick="pdfOrder()">Riprova</button><button onclick="cm()">Chiudi</button></div></div>`}}
 async function dlRun(i){const F=S.folders[i];md.innerHTML='<div class=mb><h3>Creo le immagini…</h3><div class=m id=dlp>Un attimo.</div></div>';md.className='on';
  try{const files=[],used={},tot=F.subs.reduce((a,s)=>a+s.rows.length,0);let k=0;
   for(const s of F.subs)for(const r of s.rows){k++;dlp.textContent=k+' di '+tot;const bl=await new Promise(ok=>shiftCanvas(r,s.n,F.n).toBlob(ok,'image/png'));
@@ -1968,8 +2018,8 @@ function cm(){md.className='';ed=null}md.onclick=e=>{if(e.target==md)cm()};
 function serie(p){if(p!='me')return'';const L=S.set.cyl||[];return`<h3>Serie ciclica</h3><div class=m>Per ogni periodo scegli la cartella dei turni e la data da cui parte la serie: il calendario usa la serie e i turni di quella cartella. Vale dal periodo con la data di inizio più recente.</div><div class=bx><table><tr><th>Cartella dei turni</th><th>Data di inizio</th><th></th></tr>${L.map((e,i)=>`<tr><td><select onchange="S.set.cyl[${i}].f=+this.value;save();R()">${S.folders.map((x,j)=>`<option value=${j}${j==e.f?' selected':''}>${esc(x.n)}</option>`).join('')}</select></td><td><input type=date value="${esc(e.d)}" onchange="S.set.cyl[${i}].d=this.value;save();R()"></td><td><button onclick="S.set.cyl.splice(${i},1);save();R()" aria-label="Elimina">×</button></td></tr>`).join('')}</table><button onclick="(S.set.cyl=S.set.cyl||[]).push({f:0,d:''});save();R()">+ Aggiungi riga</button></div><div class=m>Le righe della serie (la tua e quelle dei colleghi) si impostano in Info, scegliendo la serie.</div>`}
 function tbl(k,cols,ph){const a=S[k];return`<div class=bx><table><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}<th></th></tr>${a.map((r,i)=>`<tr>${cols.map(c=>`<td><input${k=='people'&&c[0]!='n'?' inputmode=numeric':''}${c[0]=='r'?' style="width:56px"':''} value="${esc(c[0]=='r'&&k=='people'?((r.rs||{})[isr()]||''):r[c[0]])}" oninput="${c[0]=='r'&&k=='people'?`pr_(${i},this.value)`:`S.${k}[${i}].${c[0]}=this.value;save()`}"></td>`).join('')}<td><button onclick="S.${k}.splice(${i},1);save();R()" aria-label="Elimina">×</button></td></tr>`).join('')}</table><button onclick="S.${k}.push({id:uid()});save();R()">+ ${ph}</button></div>`}
 const stOf=c=>{c=String(c||'').trim().toLowerCase();if(!c)return'';const x=(S.park||[]).find(y=>String(y.c||'').trim().toLowerCase()==c&&String(y.s||'').trim());return x?String(x.s).trim():''};
-function tom(){const t=new Date(),d=new Date(t.getFullYear(),t.getMonth(),t.getDate()+1),i=iso(d.getFullYear(),d.getMonth(),d.getDate()),c=code('me',i,d),r=look(c,d.getDay(),fi('me',d)),st=stOf(c);
- return`<div class=tc onclick="openDay('me','${i}')" style="cursor:pointer"><div><span class=m>Domani · ${d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})}</span><b>${c?esc(c):'Nessun turno'}</b>${st?`<span class=m style="font-weight:700">🅿️ Stallo ${esc(st)}</span>`:''}</div><span>${r&&r.s?esc(r.s)+' – '+esc(r.e):''}</span></div>`}
+function tom(){const t=new Date(),sab=t.getDay()==6,d=new Date(t.getFullYear(),t.getMonth(),t.getDate()+(sab?2:1)),i=iso(d.getFullYear(),d.getMonth(),d.getDate()),c=code('me',i,d),r=look(c,d.getDay(),fi('me',d)),st=stOf(c);
+ return`<div class=tc onclick="openDay('me','${i}')" style="cursor:pointer"><div><span class=m>${sab?'Lunedì':'Domani'} · ${d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})}</span><b>${c?esc(c):'Nessun turno'}</b>${st?`<span class=m style="font-weight:700">🅿️ Stallo ${esc(st)}</span>`:''}</div><span>${r&&r.s?esc(r.s)+' – '+esc(r.e):''}</span></div>`}
 const V={
 home(){const s=S.set,t=new Date(),c=code('me',iso(t.getFullYear(),t.getMonth(),t.getDate()),t),r=look(c,t.getDay(),fi('me',t));return`<div class=hd><img src="${s.logo||LOGO}" alt="Logo"><img class=bus src="${BUS}" alt="Pullman"></div>${s.name?`<h2>Ciao ${esc(s.name)}</h2>`:''}${tom()}${calendar('me','home')}${gestione()}`},
 imp(){return''},
@@ -1985,7 +2035,7 @@ if(nav.r==null&&B.n!='Serie turni')return`<button onclick="nav.s=null;R()">‹ $
 scambi(){const P=S.people;if(!P.length)return`<h2>Scambi</h2><p class=m>Aggiungi i tuoi colleghi nella schermata Info per vedere i loro turni.</p><button class=p onclick="go('info')">Vai a Info</button>`;
  if(!P.find(x=>x.id==S.sel))S.sel=P[0].id;const p=P.find(x=>x.id==S.sel);
  return`<h2>Scambi</h2><select onchange="S.sel=this.value;save();R()" aria-label="Collega">${P.map(x=>`<option value="${x.id}"${x.id==S.sel?' selected':''}>${esc(x.n||'Senza nome')} ${x.m?'('+esc(x.m)+')':''}</option>`).join('')}</select>${calendar(p.id,'sc')}${serie(p.id)}`},
-info(){return`<h2>Info</h2>${serSel()}<h3>Parcheggio pullman</h3>${tbl('park',[['s','Stallo'],['c','Codice turno']],'Aggiungi stallo')}<h3>Colleghi</h3>${tbl('people',[['m','Matricola'],['n','Nome'],['r','Riga serie'],['b','Pullman']],'Aggiungi collega')}<h3>Download</h3><button class=p style="width:100%" onclick="dlOpen()">⬇️ Scarica immagini dei turni</button>`},
+info(){return`<h2>Info</h2>${serSel()}<h3>Parcheggio pullman</h3>${tbl('park',[['s','Stallo'],['c','Codice turno']],'Aggiungi stallo')}<h3>Colleghi</h3>${tbl('people',[['m','Matricola'],['n','Nome'],['r','Riga serie'],['b','Pullman']],'Aggiungi collega')}<h3>Download</h3><button class=p style="width:100%" onclick="dlOpen()">⬇️ Scarica immagini dei turni</button><button class=p style="width:100%;margin-top:10px" onclick="pdfOpen()">📄 Crea PDF da stampare (2 turni per foglio)</button>`},
 imp(){const s=S.set;return`<h2>Impostazioni</h2>${account()}<div class="f bx">
 <label>Il tuo nome<input value="${esc(s.name)}" onchange="S.set.name=this.value;save()"></label>
 <label>Logo aziendale<input type=file accept="image/*" onchange="logo(this)"></label>${s.logo?`<button onclick="S.set.logo='';save();R()">Rimuovi logo</button>`:''}
@@ -1993,10 +2043,86 @@ imp(){const s=S.set;return`<h2>Impostazioni</h2>${account()}<div class="f bx">
 <label>Tema<select onchange="S.set.theme=this.value;save();thm()"><option value=auto${s.theme=='auto'?' selected':''}>Automatico</option><option value=light${s.theme=='light'?' selected':''}>Chiaro</option><option value=dark${s.theme=='dark'?' selected':''}>Scuro</option></select></label>
 <label>Colore principale<input type=color value="${s.acc}" onchange="S.set.acc=this.value;save();thm()"></label>
 <label class=r style="grid-template-columns:auto 1fr"><input type=checkbox style="width:auto" ${s.times?'checked':''} onchange="S.set.times=this.checked;save()"> Mostra gli orari nel calendario</label></div>
-${serie('me')}<h3>Copia di sicurezza</h3><div class=m>I dati restano salvati anche su questo dispositivo. Esporta in un file tutte le cartelle, i turni, le impostazioni e i dati di Info, oppure importa un file salvato (l'importazione sostituisce i dati attuali).</div><div class=f><div class=r><button class=p onclick="exportFile()">⬇️ Esporta in un file</button><button onclick="impF.click()">⬆️ Importa da file</button></div>${lsg('turni_locale',null)?`<div class=nt>Su questo dispositivo c'erano dati diversi da quelli sincronizzati. Vuoi usarli su tutti i dispositivi al posto di quelli attuali?</div><div class=r><button class=p onclick="useLocal()">Usa i dati di questo dispositivo</button><button onclick="dropLocal()">No, elimina</button></div>`:''}<input id=impF type=file accept=".json,application/json" style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0" tabindex=-1 onchange="impFile(this)"><textarea id=bk rows=4 style="width:100%;background:var(--c);color:var(--t);border:1px solid var(--l);border-radius:10px"></textarea><div class=r><button onclick="bk.value=JSON.stringify(S)">Esporta</button><button onclick="try{S=Object.assign(def(),JSON.parse(bk.value));save();R()}catch(e){bk.value='Dati non validi'}">Importa</button></div><button onclick="if(wipe++){localStorage.removeItem('turni');S=def();save();wipe=0;thm();R()}else this.textContent='Tocca ancora per cancellare tutto'">Cancella tutti i dati</button></div>`}};
+${serie('me')}${ghArea()}<h3>Copia di sicurezza</h3><div class=m>I dati restano salvati anche su questo dispositivo. Esporta in un file tutte le cartelle, i turni, le impostazioni e i dati di Info, oppure importa un file salvato (l'importazione sostituisce i dati attuali).</div><div class=f><div class=r><button class=p onclick="exportFile()">⬇️ Esporta in un file</button><button onclick="impF.click()">⬆️ Importa da file</button></div>${lsg('turni_locale',null)?`<div class=nt>Su questo dispositivo c'erano dati diversi da quelli sincronizzati. Vuoi usarli su tutti i dispositivi al posto di quelli attuali?</div><div class=r><button class=p onclick="useLocal()">Usa i dati di questo dispositivo</button><button onclick="dropLocal()">No, elimina</button></div>`:''}<input id=impF type=file accept=".json,application/json" style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0" tabindex=-1 onchange="impFile(this)"><textarea id=bk rows=4 style="width:100%;background:var(--c);color:var(--t);border:1px solid var(--l);border-radius:10px"></textarea><div class=r><button onclick="bk.value=JSON.stringify(S)">Esporta</button><button onclick="try{S=Object.assign(def(),JSON.parse(bk.value));save();R()}catch(e){bk.value='Dati non validi'}">Importa</button></div><button onclick="if(wipe++){localStorage.removeItem('turni');S=def();save();wipe=0;thm();R()}else this.textContent='Tocca ancora per cancellare tutto'">Cancella tutti i dati</button></div>`}};
 async function exportFile(){try{const t=new Date();
- dlFile('turni-backup-'+t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())+'.json',JSON.stringify(S,null,1),'application/json');bk.value='Esportazione completata.'}
+ dlFile('SETA_dati.json',JSON.stringify(S,null,1),'application/json');bk.value='Esportazione completata.'}
  catch(e){const c=e&&e.code;bk.value='Esportazione non riuscita, riprova.'}}
+// ---- Dati da GitHub: cerca e carica tutti i file dati.json di un repository ----
+let GHL=null,GHM='',GHB=0,GHX='merge';
+const ghTok=()=>lsg('turni_ghtoken','');
+function ghSet(k,v){const g=Object.assign({},S.set.gh,{[k]:String(v).trim()});if(['repo','branch','file'].includes(k)){delete g.sha;delete g.path;delete g.b0}S.set.gh=g;save()}
+function ghTokSet(v){try{v.trim()?localStorage.setItem('turni_ghtoken',v.trim()):localStorage.removeItem('turni_ghtoken')}catch(e){}}
+const GHD={repo:'AleVilla16/Seta',file:'SETA_dati.json'};
+const ghFile=()=>String((S.set.gh||{}).file||GHD.file).trim()||GHD.file;
+function ghRepo(){const g=S.set.gh||{},t=String(g.repo||GHD.repo).trim().replace(/\.git$/,'');let m=t.match(/github\.com\/([^\/\s]+)\/([^\/\s#?]+)(?:\/(?:tree|blob)\/([^\/\s]+))?/i);if(m)return{o:m[1],r:m[2],b:g.branch||m[3]||''};m=t.match(/^([^\/\s]+)\/([^\/\s]+)$/);return m?{o:m[1],r:m[2],b:g.branch||''}:null}
+async function ghApi(path,raw){const h={Accept:raw?'application/vnd.github.raw':'application/vnd.github+json'},t=ghTok();if(t)h.Authorization='Bearer '+t;
+ let r;try{r=await fetch('https://api.github.com'+path,{headers:h,cache:'no-store'})}catch(e){throw'Non riesco a raggiungere GitHub: controlla la connessione.'}
+ if(r.status==404)throw t?'Repository, ramo o file non trovato.':'Repository non trovato. Se è privato, inserisci un token.';
+ if(r.status==401)throw'Token non valido o scaduto.';
+ if(r.status==403||r.status==429)throw'GitHub ha limitato le richieste: riprova più tardi o inserisci un token.';
+ if(!r.ok)throw'Errore di GitHub ('+r.status+').';return raw?r.text():r.json()}
+function ghKind(o){if(o&&Array.isArray(o.folders))return'full';if(Array.isArray(o)&&o.length&&o.every(x=>x&&Array.isArray(x.subs)))return'folders';if(o&&Array.isArray(o.subs))return'folder';return null}
+function ghSum(o){const k=ghKind(o),F=k=='full'?o.folders:k=='folders'?o:k=='folder'?[o]:[],t=F.reduce((a,f)=>a+(f.subs||[]).reduce((b,x)=>b+((x.rows||[]).length),0),0),p=[];
+ p.push(F.length+(F.length==1?' cartella':' cartelle'),t+(t==1?' turno':' turni'));if(k=='full'){if((o.people||[]).length)p.push(o.people.length+(o.people.length==1?' collega':' colleghi'));if((o.park||[]).length)p.push(o.park.length+(o.park.length==1?' stallo':' stalli'))}return p.join(' · ')}
+async function ghFind(){const R0=ghRepo();if(!R0){GHM='Scrivi il repository come utente/nome oppure incolla il link di GitHub.';R();return}
+ GHB=1;GHL=null;GHM='Cerco i file '+ghFile()+'…';R();
+ try{let b=R0.b;if(!b)b=(await ghApi(`/repos/${R0.o}/${R0.r}`)).default_branch;
+  const tr=await ghApi(`/repos/${R0.o}/${R0.r}/git/trees/${encodeURIComponent(b)}?recursive=1`),SH={};(tr.tree||[]).forEach(x=>SH[x.path]=x.sha);const paths=(tr.tree||[]).filter(x=>x.type=='blob'&&x.path.split('/').pop().toLowerCase()==ghFile().toLowerCase()).map(x=>x.path).sort();
+  if(!paths.length){GHM='Nessun file '+ghFile()+' trovato nel ramo "'+b+'".';GHB=0;R();return}
+  const L=[];for(const pth of paths){GHM='Scarico '+pth+'…';const e=document.getElementById('ghm');if(e)e.textContent=GHM;
+   let o=null,err='';try{o=JSON.parse(await ghApi(`/repos/${R0.o}/${R0.r}/contents/${pth.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(b)}`,1));if(!ghKind(o))err='formato non riconosciuto'}catch(x){err=typeof x=='string'?x:'non è un file JSON valido'}
+   L.push({p:pth,o,err,on:!err,sha:SH[pth],b})}
+  GHL=L;GHM=(n=>n+(n==1?' file pronto':' file pronti')+' da caricare (ramo "'+b+'").')(L.filter(x=>!x.err).length);if(tr.truncated)GHM+=' Il repository è molto grande: alcuni file potrebbero mancare.'}
+ catch(x){GHM=typeof x=='string'?x:'Ricerca non riuscita, riprova.'}GHB=0;R()}
+function ghMerge(T,o){const st={add:0,upd:0,fol:0},low=x=>String(x||'').trim().toLowerCase(),k=ghKind(o),F=k=='full'?o.folders:k=='folders'?o:[o];
+ const nk=x=>low(x).replace(/\s+/g,''),rk=r=>nk(r.c)+'|'+nk(r.t);
+ F.forEach(sf=>{let tf=T.folders.find(f=>nk(f.n)==nk(sf.n));if(!tf){T.folders.push(JSON.parse(JSON.stringify(sf)));st.fol++;st.add+=(sf.subs||[]).reduce((a,x)=>a+(x.rows||[]).length,0);return}
+  (sf.subs||[]).forEach(ss=>{let ts=tf.subs.find(x=>nk(x.n)==nk(ss.n));if(!ts){tf.subs.push(JSON.parse(JSON.stringify(ss)));st.add+=(ss.rows||[]).length;return}
+   if(ss.cyc)ts.cyc=JSON.parse(JSON.stringify(ss.cyc));
+   (ss.rows||[]).forEach(r=>{const c=JSON.parse(JSON.stringify(r)),j=ts.rows.findIndex(x=>rk(x)==rk(r));if(j>=0){if(JSON.stringify(ts.rows[j])!==JSON.stringify(c))st.upd++;ts.rows[j]=c}else{ts.rows.push(c);st.add++}})})});
+ if(k=='full'){const ids=new Set(T.people.map(x=>x.id));
+  (o.people||[]).forEach(sp=>{const j=T.people.findIndex(x=>(sp.m&&low(x.m)==low(sp.m))||(!sp.m&&sp.n&&low(x.n)==low(sp.n)));if(j>=0)T.people[j]=Object.assign({},T.people[j],sp,{id:T.people[j].id});else{const c=Object.assign({},sp);if(!c.id||ids.has(c.id))c.id=uid();ids.add(c.id);T.people.push(c)}});
+  (o.park||[]).forEach(sp=>{const j=T.park.findIndex(x=>low(x.s)&&low(x.s)==low(sp.s));if(j>=0)T.park[j]=Object.assign({},T.park[j],sp,{id:T.park[j].id});else T.park.push(Object.assign({id:uid()},sp))});
+  if(!(T.set.cyl||[]).length&&(o.set&&o.set.cyl||[]).length)T.set.cyl=JSON.parse(JSON.stringify(o.set.cyl))}
+ return st}
+function ghLoad(){const L=(GHL||[]).filter(x=>x.on&&!x.err);if(!L.length)return;
+ if(GHX=='replace'&&!ghSure){ghSure=1;R();return}ghSure=0;
+ let T,tot={add:0,upd:0,fol:0};
+ if(GHX=='replace'){const full=L.find(x=>ghKind(x.o)=='full');T=full?Object.assign(def(),JSON.parse(JSON.stringify(full.o))):Object.assign(def(),{folders:[]});T.set=Object.assign(def().set,T.set,{gh:S.set.gh});L.filter(x=>x!==full).forEach(x=>{const r=ghMerge(T,x.o);for(const q in tot)tot[q]+=r[q]})}
+ else{T=JSON.parse(JSON.stringify(S));L.forEach(x=>{const r=ghMerge(T,x.o);for(const q in tot)tot[q]+=r[q]})}
+ S=T;if(L.length==1&&L[0].sha)S.set.gh=Object.assign({},S.set.gh,{sha:L[0].sha,path:L[0].p,b0:L[0].b,at:new Date().toISOString()});save();try{thm()}catch(e){}
+ GHM=GHX=='replace'?'Dati sostituiti con '+L.length+' file da GitHub.':'Caricati '+L.length+' file: '+tot.add+' turni aggiunti, '+tot.upd+' aggiornati'+(tot.fol?', '+tot.fol+(tot.fol==1?' cartella nuova':' cartelle nuove'):'')+'.';GHL=null;R()}
+let ghSure=0,ghLast=0;
+const ghDec=c=>{const b=atob(String(c||'').replace(/\s/g,'')),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new TextDecoder().decode(u)};
+const ghEnc=p=>p.split('/').map(encodeURIComponent).join('/');
+function toast(m){let t=document.getElementById('tst');if(!t){t=document.createElement('div');t.id='tst';t.style.cssText='position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:60;background:#1b5e20;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:90vw;text-align:center;transition:opacity .4s';document.body.appendChild(t)}t.textContent=m;t.style.opacity='1';clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity='0',4000)}
+async function ghAuto(){const g=S.set.gh||{};if(g.auto===false||GHB||Date.now()-ghLast<60000)return;const R0=ghRepo();if(!R0)return;ghLast=Date.now();
+ try{let b=g.b0||R0.b,path=g.path,meta=null;
+  if(b&&path){try{meta=await ghApi(`/repos/${R0.o}/${R0.r}/contents/${ghEnc(path)}?ref=${encodeURIComponent(b)}`)}catch(e){meta=null}}
+  if(!meta){if(!b)b=(await ghApi(`/repos/${R0.o}/${R0.r}`)).default_branch;
+   const tr=await ghApi(`/repos/${R0.o}/${R0.r}/git/trees/${encodeURIComponent(b)}?recursive=1`),hit=(tr.tree||[]).find(x=>x.type=='blob'&&x.path.split('/').pop().toLowerCase()==ghFile().toLowerCase());if(!hit)return;
+   path=hit.path;if(hit.sha==g.sha){S.set.gh=Object.assign({},S.set.gh,{path,b0:b});save();return}
+   meta=await ghApi(`/repos/${R0.o}/${R0.r}/contents/${ghEnc(path)}?ref=${encodeURIComponent(b)}`)}
+  if(!meta||meta.sha==g.sha)return;
+  const txt=meta.content?ghDec(meta.content):await ghApi(`/repos/${R0.o}/${R0.r}/contents/${ghEnc(path)}?ref=${encodeURIComponent(b)}`,1),o=JSON.parse(txt);if(!ghKind(o))return;
+  if(md&&md.className=='on')return;
+  const T=JSON.parse(JSON.stringify(S)),st=ghMerge(T,o);
+  T.set.gh=Object.assign({},T.set.gh,{sha:meta.sha,path,b0:b,at:new Date().toISOString()});S=T;save();try{thm()}catch(e){}R();
+  toast(st.add||st.upd||st.fol?'✓ '+ghFile()+' aggiornato da GitHub: '+st.add+' turni aggiunti, '+st.upd+' modificati':'✓ '+ghFile()+' controllato: i turni erano già aggiornati')}
+ catch(e){}}
+function ghArea(){const g=S.set.gh||{},L=GHL||[],n=L.filter(x=>x.on&&!x.err).length;
+ return`<h3>Dati da GitHub</h3><div class="f bx"><div class=m>Scarica il file <b>${esc(ghFile())}</b> dal repository GitHub (anche se è in una sottocartella) e caricalo nell'app.</div>
+<label>Repository<input value="${esc(g.repo||GHD.repo)}" placeholder="utente/nome oppure link github.com" autocapitalize=off autocorrect=off spellcheck=false onchange="ghSet('repo',this.value)"></label>
+<label>Nome del file<input value="${esc(ghFile())}" autocapitalize=off autocorrect=off spellcheck=false onchange="ghSet('file',this.value);R()"></label>
+<div class=r><label style="flex:1">Ramo <span class=m>(vuoto = principale)</span><input value="${esc(g.branch||'')}" placeholder="main" autocapitalize=off onchange="ghSet('branch',this.value)"></label><label style="flex:1">Token <span class=m>(solo repo privati)</span><input type=password value="${esc(ghTok())}" autocomplete=off onchange="ghTokSet(this.value)"></label></div>
+<label class=r style="grid-template-columns:auto 1fr;align-items:center"><input type=checkbox style="width:auto" ${g.auto===false?'':'checked'} onchange="S.set.gh=Object.assign({},S.set.gh,{auto:this.checked});save();if(this.checked){ghLast=0;ghAuto()}"> Aggiorna da solo ogni volta che apro l'app</label>${g.at?`<div class=m>Ultimo aggiornamento da GitHub: ${esc(new Date(g.at).toLocaleString('it-IT',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}))}</div>`:''}
+<button class=p onclick="ghFind()" ${GHB?'disabled':''}>⬇️ Scarica ${esc(ghFile())}</button>
+${GHM?`<div class=m id=ghm>${esc(GHM)}</div>`:''}
+${L.length?`<div>${L.map((x,i)=>`<label class=pr style="display:flex;gap:10px;align-items:center${x.err?';opacity:.55':''}"><input type=checkbox style="width:22px;height:22px;flex:0 0 auto" ${x.on?'checked':''} ${x.err?'disabled':''} onchange="GHL[${i}].on=this.checked;ghSure=0;R()"><span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(x.p)}</b><br><span class=m>${x.err?'⚠️ '+esc(x.err):esc(ghSum(x.o))}</span></span></label>`).join('')}</div>
+<label>Come caricarli<select onchange="GHX=this.value;ghSure=0;R()"><option value=merge${GHX=='merge'?' selected':''}>Unisci ai dati attuali (aggiunge e aggiorna)</option><option value=replace${GHX=='replace'?' selected':''}>Sostituisci tutti i dati attuali</option></select></label>
+${ghSure?`<div class=nt>I dati attuali (cartelle, turni, colleghi, parcheggio) verranno sostituiti su tutti i dispositivi. Tocca ancora per confermare.</div>`:''}
+<div class=r><button class=p onclick="ghLoad()" ${n?'':'disabled'}>${ghSure?'Sì, sostituisci':'Carica '+n+(n==1?' file':' file')+' nell\'app'}</button><button onclick="GHL=null;GHM='';ghSure=0;R()">Annulla</button></div>`:''}
+</div>`}
 function impFile(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!o||!Array.isArray(o.folders))throw 0;S=Object.assign(def(),o);save();try{thm()}catch(e){}R()}catch(e){bk.value='File non valido'}};r.readAsText(f);i.value=''}
 const isr=()=>{const l=S.folders.map((f,i)=>f.subs.some(s=>s.cyc)?i:-1).filter(i=>i>=0);return l.includes(S.is)?S.is:(l.length?l[0]:null)};
 function pr_(i,v){const f=isr();if(f==null)return;const p=S.people[i];p.rs=p.rs||{};if(String(v).trim()==='')delete p.rs[f];else p.rs[f]=String(v).trim();save()}
@@ -2135,8 +2261,8 @@ async function pull(force){if(!AU){syncReady=false;setSync('⚠ Non hai effettua
 function useLocal(){let d=null;try{d=JSON.parse(localStorage.getItem('turni_locale')||'null')}catch(e){}if(!d)return;S=Object.assign(def(),d);S.set=Object.assign(def().set,S.set);try{localStorage.removeItem('turni_locale')}catch(e){}save();thm();R()}
 function dropLocal(){try{localStorage.removeItem('turni_locale')}catch(e){}R()}
 addEventListener('online',()=>{if(dirty)doPush();else pull()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){pull();setTimeout(ghAuto,1500)}});
 setInterval(()=>{if(!document.hidden)pull()},30000);
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
-thm();R();pull(true);
+thm();R();Promise.resolve(pull(true)).finally(()=>setTimeout(ghAuto,300));
 </script></body></html>
