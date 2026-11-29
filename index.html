@@ -2108,7 +2108,25 @@ let ghSure=0,ghLast=0;
 const ghDesc=t=>{const p=[];if(t.add)p.push(t.add+(t.add==1?' turno aggiunto':' turni aggiunti'));if(t.upd)p.push(t.upd+(t.upd==1?' turno modificato':' turni modificati'));if(t.alt)p.push((p.length?'':'')+'calendario, scambi, note, Info e impostazioni aggiornati');return p.length?p.join(', '):'nessuna modifica'};
 const ghDec=c=>{const b=atob(String(c||'').replace(/\s/g,'')),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new TextDecoder().decode(u)};
 const ghEnc=p=>p.split('/').map(encodeURIComponent).join('/');
-function toast(m){let t=document.getElementById('tst');if(!t){t=document.createElement('div');t.id='tst';t.style.cssText='position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:60;background:#1b5e20;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:90vw;text-align:center;transition:opacity .4s';document.body.appendChild(t)}t.textContent=m;t.style.opacity='1';clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity='0',4000)}
+function toast(m,col){let t=document.getElementById('tst');if(!t){t=document.createElement('div');t.id='tst';t.style.cssText='position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:60;background:#1b5e20;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:90vw;text-align:center;transition:opacity .4s';document.body.appendChild(t)}t.textContent=m;t.style.background=col||'#1b5e20';t.style.opacity='1';clearTimeout(t._h);if(col!='#3b6cff')t._h=setTimeout(()=>t.style.opacity='0',4000)}
+let ghRB=0;
+async function ghReplace(){if(ghRB)return;const R0=ghRepo();if(!R0){toast('Imposta il repository GitHub in Impostazioni','#c62828');return}
+ ghRB=1;toast('Scarico '+ghFile()+' da GitHub…','#3b6cff');
+ try{const g=S.set.gh||{};let b=g.b0||R0.b,path=g.path,meta=null;
+  if(b&&path){try{meta=await ghApi(`/repos/${R0.o}/${R0.r}/contents/${ghEnc(path)}?ref=${encodeURIComponent(b)}`)}catch(e){meta=null}}
+  if(!meta){if(!b)b=(await ghApi(`/repos/${R0.o}/${R0.r}`)).default_branch;
+   const tr=await ghApi(`/repos/${R0.o}/${R0.r}/git/trees/${encodeURIComponent(b)}?recursive=1`),hit=(tr.tree||[]).find(x=>x.type=='blob'&&x.path.split('/').pop().toLowerCase()==ghFile().toLowerCase());
+   if(!hit)throw ghFile()+' non trovato su GitHub';path=hit.path;meta=await ghApi(`/repos/${R0.o}/${R0.r}/contents/${ghEnc(path)}?ref=${encodeURIComponent(b)}`)}
+  const txt=meta.content?ghDec(meta.content):await ghApi(`/repos/${R0.o}/${R0.r}/contents/${ghEnc(path)}?ref=${encodeURIComponent(b)}`,1);
+  let o;try{o=JSON.parse(txt)}catch(e){throw ghFile()+' non è un file valido'}
+  const k=ghKind(o);if(!k)throw ghFile()+' non contiene dati dei turni';
+  const src=k=='full'?JSON.parse(JSON.stringify(o)):{folders:JSON.parse(JSON.stringify(k=='folders'?o:[o]))};delete src.app;delete src.esportato;
+  const T=Object.assign(def(),src);T.set=Object.assign(def().set,T.set);
+  Object.keys(S).forEach(q=>{if(/^seed\d+$/.test(q)&&S[q]&&!T[q])T[q]=S[q]});
+  T.set.gh=Object.assign({},g,{sha:meta.sha,path,b0:b,at:new Date().toISOString()});
+  S=T;save();try{thm()}catch(e){}cal.home=now();tab='home';nav={f:null,s:null};R();scrollTo(0,0);
+  const n=S.folders.reduce((a,f)=>a+f.subs.reduce((c,x)=>c+x.rows.length,0),0);toast('✓ Dati sostituiti con '+ghFile()+': '+n+(n==1?' turno':' turni'))}
+ catch(e){toast(typeof e=='string'?e:'Download non riuscito, riprova','#c62828')}ghRB=0}
 async function ghAuto(){const g=S.set.gh||{};if(g.auto===false||GHB||Date.now()-ghLast<60000)return;const R0=ghRepo();if(!R0)return;ghLast=Date.now();
  try{let b=g.b0||R0.b,path=g.path,meta=null;
   if(b&&path){try{meta=await ghApi(`/repos/${R0.o}/${R0.r}/contents/${ghEnc(path)}?ref=${encodeURIComponent(b)}`)}catch(e){meta=null}}
@@ -2224,7 +2242,7 @@ function logo(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.on
 function thm(){const e=document.documentElement;S.set.theme=='auto'?e.removeAttribute('data-theme'):e.dataset.theme=S.set.theme;e.style.setProperty('--a',S.set.acc)}
 const IC={turni:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',scambi:'<path d="M7 7h12l-3-3M17 17H5l3 3"/>',home:'<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',imp:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'};
 const LB={turni:'Turni',scambi:'Scambi',home:'Home',info:'Info',imp:'Impostazioni'};
-function go(t){tab=t;nav={f:null,s:null};R();scrollTo(0,0)}
+function go(t){if(t=='home'&&tab=='home'&&!(md&&md.className=='on')){ghReplace();return}tab=t;nav={f:null,s:null};R();scrollTo(0,0)}
 function R(){v.innerHTML=V[tab]();nb.innerHTML=Object.keys(IC).map(k=>`<button class="${k==tab?'on ':''}${k=='home'?'h':''}" onclick="go('${k}')" aria-label="${LB[k]}"><svg viewBox="0 0 24 24">${IC[k]}</svg>${k=='home'?'':LB[k]}</button>`).join('')}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(ghAuto,1500)});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
